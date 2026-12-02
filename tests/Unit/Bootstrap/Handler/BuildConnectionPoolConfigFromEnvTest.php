@@ -87,7 +87,7 @@ final class BuildConnectionPoolConfigFromEnvTest extends TestCase
         self::assertTrue($config->validateConnections);
         self::assertSame(0, $config->healthCheckNegativeCacheTtl);
         self::assertSame(ConnectionPoolConfig::STRATEGY_ROUND_ROBIN, $config->loadBalancingStrategy);
-        self::assertFalse($config->stickyWriterDuringTransaction);
+        self::assertSame((new ConnectionPoolConfig())->stickyWriterDuringTransaction, $config->stickyWriterDuringTransaction);
     }
 
     public function testSingleStrategyKeyOnlyThatFieldDeviatesFromDefaults(): void
@@ -101,7 +101,7 @@ final class BuildConnectionPoolConfigFromEnvTest extends TestCase
         self::assertTrue($config->validateConnections);
         self::assertSame(30, $config->healthCheckCacheTtl);
         self::assertSame(0, $config->healthCheckNegativeCacheTtl);
-        self::assertFalse($config->stickyWriterDuringTransaction);
+        self::assertSame((new ConnectionPoolConfig())->stickyWriterDuringTransaction, $config->stickyWriterDuringTransaction);
     }
 
     public function testNegativeCacheTtlKeyIsPassedThrough(): void
@@ -152,10 +152,12 @@ final class BuildConnectionPoolConfigFromEnvTest extends TestCase
         self::assertSame($reader, $pool->getReader());
     }
 
-    public function testWithoutStickyConfigPoolReturnsReaderDespiteOpenTransaction(): void
+    public function testWithoutStickyConfigPoolRoutesByAdapterDefaultDuringOpenTransaction(): void
     {
-        // Control case: null config = adapter defaults (sticky off) — the
-        // pre-change behaviour BuildConnectionFromEnv keeps without DB_POOL_*.
+        // Control case: null config = adapter defaults — the behaviour
+        // BuildConnectionFromEnv keeps without DB_POOL_*. The routing follows
+        // the adapter's own default (it changed from off to on in
+        // jardisadapter/dbconnection 1.5), not a literal assumed here.
         $config = (new BuildConnectionPoolConfigFromEnv())($this->envFrom([]));
         self::assertNull($config);
 
@@ -167,7 +169,8 @@ final class BuildConnectionPoolConfigFromEnvTest extends TestCase
         $writer->beginTransaction();
 
         try {
-            self::assertSame($reader, $pool->getReader());
+            $expected = (new ConnectionPoolConfig())->stickyWriterDuringTransaction ? $writer : $reader;
+            self::assertSame($expected, $pool->getReader());
         } finally {
             $writer->rollback();
         }

@@ -29,7 +29,9 @@ use JardisCore\Kernel\Exception\InvalidEnvConfigurationException;
  *
  * `DB_POOL_STICKY_WRITER` requires jardisadapter/dbconnection >= 1.1.0
  * (`stickyWriterDuringTransaction`); composer `conflict` keeps the kernel on
- * ^1.4, so the named argument always exists.
+ * ^1.4, so the named argument always exists. The key is passed on only when
+ * set; unset keeps the adapter's own default, which differs by version
+ * (`false` up to 1.4.x, `true` from 1.5) — set the key to pin either.
  */
 final class BuildConnectionPoolConfigFromEnv
 {
