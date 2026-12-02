@@ -89,7 +89,7 @@ use RuntimeException;
  * mandatory config missing is a config error"). Degrade-to-null stays
  * reserved for "not configured at all", i.e. an unset `MESSAGING_TRANSPORT`.
  * Creating the event tables is NOT this handler's job (Säule 1) — the
- * adapter ships the MySQL reference schema (`src/Schema/domain_events.sql`),
+ * adapter ships the schema per driver (`resources/sql/<driver>.sql`),
  * the project runs it as a migration.
  *
  * Two different things are lazy vs. eager here, deliberately not the same
