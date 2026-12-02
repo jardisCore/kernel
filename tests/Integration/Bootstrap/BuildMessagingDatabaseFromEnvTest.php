@@ -29,9 +29,8 @@ use ReflectionProperty;
  *
  * The event tables are created here with **SQLite-dialect DDL** copied from
  * the adapter's own `tests/Unit/DatabasePublisherTest.php` — the adapter's
- * `src/Schema/domain_events.sql` is MySQL-only (BIGINT UNSIGNED
- * AUTO_INCREMENT, INDEX inside CREATE TABLE, ENGINE=InnoDB) and is the
- * reference schema for a real migration, never something a test executes.
+ * `resources/sql/<driver>.sql` is the reference schema for a real migration,
+ * never something a test executes.
  * Creating those tables is deliberately NOT the kernel's job (Säule 1) — the
  * project runs the migration, the handler only wires publisher and consumer.
  *
@@ -241,7 +240,7 @@ final class BuildMessagingDatabaseFromEnvTest extends TestCase
     /**
      * SQLite-dialect DDL, copied from the adapter's own
      * `tests/Unit/DatabasePublisherTest.php::createTable()` — see class
-     * docblock for why `src/Schema/domain_events.sql` is not executed here.
+     * docblock for why `resources/sql/<driver>.sql` is not executed here.
      */
     private function createEventTable(PDO $pdo, string $table = 'domain_events'): void
     {
