@@ -68,10 +68,11 @@ use RuntimeException;
  * Why database SHARES its connection while redis deliberately does not: the
  * Redis consumer parks the socket inside a blocking `XREAD ... BLOCK` call,
  * so a shared client would starve the cache and logger for the whole window.
- * The database consumer holds no blocking call — it runs short polling
- * queries and `usleep()`s between them, releasing the handle each time — so
- * reusing the one writer PDO costs nothing and keeps "one stack, one
- * database" intact. `manageLifecycle: false` guarantees the messaging side
+ * The database consumer holds the handle only for bounded waits — it runs
+ * short polling queries and between them `usleep()`s (MySQL/MariaDB, SQLite)
+ * or, on PostgreSQL (messaging >= 1.3.0), waits on `LISTEN` for at most
+ * `pollingIntervalMs` — so reusing the one writer PDO costs nothing and keeps
+ * "one stack, one database" intact. `manageLifecycle: false` guarantees the messaging side
  * never disconnects it.
  *
  * Table names reach the adapter as SQL identifiers (they are interpolated,
