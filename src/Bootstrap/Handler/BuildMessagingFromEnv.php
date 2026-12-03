@@ -367,6 +367,15 @@ final class BuildMessagingFromEnv
      * (read off a default-constructed instance) — this handler keeps no
      * second default list that could drift from it.
      *
+     * `handlerInTransaction` is fixed to `true`, not an ENV key: the transport
+     * runs on the domain's own writer PDO, so on PostgreSQL/MySQL/MariaDB the
+     * handler's writes and the marking of the event commit in ONE worker
+     * transaction (no at-least-once gap between them, one worker per event via
+     * `FOR UPDATE SKIP LOCKED`); a handler bracket (`RunInTransaction`) finds
+     * that transaction open and takes a savepoint. On SQLite the adapter
+     * ignores the option. Needs `jardisadapter/messaging` >= 1.3.0 (composer
+     * `conflict`).
+     *
      * @param Closure(string): mixed $env
      */
     private function databaseOptions(Closure $env): DatabaseTransportOptions
@@ -385,6 +394,7 @@ final class BuildMessagingFromEnv
             pollingIntervalMs: (int) ($env('messaging_db_polling_interval_ms') ?? $defaults->pollingIntervalMs),
             batchSize: (int) ($env('messaging_db_batch_size') ?? $defaults->batchSize),
             maxAttempts: (int) ($env('messaging_db_max_attempts') ?? $defaults->maxAttempts),
+            handlerInTransaction: true,
         );
     }
 
