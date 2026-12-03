@@ -3,6 +3,20 @@
 All notable changes to `jardiscore/kernel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.10.0] — 2026-12-03 — database transport: handler and marking in one transaction
+
+### Changed
+
+- `MESSAGING_TRANSPORT=database` builds `DatabaseTransportOptions` with
+  `handlerInTransaction: true` (fixed, no ENV key). On PostgreSQL and
+  MySQL/MariaDB the handler's writes and the marking of the event commit in
+  one worker transaction; one worker per event via `FOR UPDATE SKIP LOCKED`.
+  A handler bracket (`RunInTransaction`) finds the transaction open and takes
+  a savepoint. A handler that calls `beginTransaction()` itself now fails
+  (failed attempt). SQLite: no effect. MariaDB ≥ 10.6 / MySQL ≥ 8.0.1.
+- `jardisadapter/messaging` `conflict` raised to `<1.3.0` (the option needs
+  messaging 1.3.0); `require-dev` and `suggest` `^1.3.0`.
+
 ## [2.9.0] — 2026-11-13 — http() and mail() for domain code
 
 Rückbau P0.3: domain code reaches HTTP and mail through the kernel contract,

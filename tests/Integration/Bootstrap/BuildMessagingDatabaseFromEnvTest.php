@@ -204,6 +204,31 @@ final class BuildMessagingDatabaseFromEnvTest extends TestCase
         self::assertSame($defaults->maxAttempts, $options->maxAttempts);
     }
 
+    // -- handlerInTransaction: fixed on, no ENV key (Bescheid U2) -----------
+
+    /**
+     * The one option that does NOT follow the adapter default (`false`): the
+     * kernel always switches it on, so handler writes and event marking share
+     * one worker transaction on PostgreSQL/MySQL.
+     */
+    public function testHandlerInTransactionIsSwitchedOnWithoutAnyMessagingDbKey(): void
+    {
+        $kernel = (new BuildDomainKernelFromEnv())($this->fixturePath('MessagingDatabase'));
+        $messaging = $kernel->messaging();
+        self::assertNotNull($messaging);
+
+        self::assertTrue($this->optionsOf($messaging)->handlerInTransaction);
+    }
+
+    /**
+     * Setting every `MESSAGING_DB_*` key leaves it on as well — there is no
+     * key that could switch it off.
+     */
+    public function testHandlerInTransactionStaysOnWithAllMessagingDbKeysSet(): void
+    {
+        self::assertTrue($this->configuredOptions()->handlerInTransaction);
+    }
+
     // -- helpers ------------------------------------------------------------
 
     private function configuredOptions(): DatabaseTransportOptions
