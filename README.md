@@ -247,6 +247,15 @@ $kernel = new DomainKernel(
 | `http()` | `?HttpServiceInterface` — `get`/`delete`/`head`/`post`/`put`/`patch` for domain code, JSON bodies; via the packer the same instance as `httpClient()` (see "HTTP and mail for domain code") |
 | `mail()` | `?MailServiceInterface` — `sendMail($to, $subject, $text, $html, $options)` for domain code; via the packer the same instance as `mailer()` |
 
+> **Behaviour change since 2.10.0 — event handlers on `MESSAGING_TRANSPORT=database`.**
+> The handler runs inside the worker transaction (PostgreSQL, MySQL/MariaDB). A handler
+> that calls `beginTransaction()` itself fails on every attempt ("There is already an
+> active transaction"). Doors and handlers that use `RunInTransaction`
+> (`jardissupport/repository`) take a savepoint and are not affected. Instead of an own
+> transaction: let the writes join the worker transaction, or bracket them with
+> `RunInTransaction`. SQLite and the broker transports are unchanged. See
+> [CHANGELOG 2.10.0](CHANGELOG.md).
+
 `DomainKernel` builds nothing and reads no ENV itself — it is a pure,
 immutable consumer. All ENV/service-assembly is `Bootstrap\BuildDomainKernelFromEnv`'s
 job (or your own equivalent).

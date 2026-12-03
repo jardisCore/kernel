@@ -17,6 +17,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `jardisadapter/messaging` `conflict` raised to `<1.3.0` (the option needs
   messaging 1.3.0); `require-dev` and `suggest` `^1.3.0`.
 
+### Behaviour change — event handlers (read before upgrading)
+
+With `MESSAGING_TRANSPORT=database` a transaction is already open when an
+event handler runs (PostgreSQL, MySQL/MariaDB).
+
+- **Affected:** a handler that calls `beginTransaction()` on the PDO itself.
+  PDO throws "There is already an active transaction"; the event counts as a
+  failed attempt (`attempts` + 1, `last_error`) and never succeeds.
+- **Not affected:** doors and handlers that bracket their writes with
+  `RunInTransaction` (`jardissupport/repository`) — it finds the open
+  transaction and takes a savepoint. Generated doors work this way.
+- **What a handler does instead:** drop its own `beginTransaction()` /
+  `commit()` and let its writes join the worker transaction, or bracket them
+  with `RunInTransaction`. The writes commit together with the marking of the
+  event; a thrown exception rolls them back and counts a failed attempt.
+- SQLite and the other transports (`kafka`, `rabbitmq`, `redis`): unchanged.
+
 ## [2.9.0] — 2026-11-13 — http() and mail() for domain code
 
 Rückbau P0.3: domain code reaches HTTP and mail through the kernel contract,
