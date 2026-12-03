@@ -68,10 +68,11 @@ use RuntimeException;
  * Why database SHARES its connection while redis deliberately does not: the
  * Redis consumer parks the socket inside a blocking `XREAD ... BLOCK` call,
  * so a shared client would starve the cache and logger for the whole window.
- * The database consumer holds no blocking call — it runs short polling
- * queries and `usleep()`s between them, releasing the handle each time — so
- * reusing the one writer PDO costs nothing and keeps "one stack, one
- * database" intact. `manageLifecycle: false` guarantees the messaging side
+ * The database consumer holds the handle only for bounded waits — it runs
+ * short polling queries and between them `usleep()`s (MySQL/MariaDB, SQLite)
+ * or, on PostgreSQL (messaging >= 1.3.0), waits on `LISTEN` for at most
+ * `pollingIntervalMs` — so reusing the one writer PDO costs nothing and keeps
+ * "one stack, one database" intact. `manageLifecycle: false` guarantees the messaging side
  * never disconnects it.
  *
  * Table names reach the adapter as SQL identifiers (they are interpolated,
@@ -367,6 +368,15 @@ final class BuildMessagingFromEnv
      * (read off a default-constructed instance) — this handler keeps no
      * second default list that could drift from it.
      *
+     * `handlerInTransaction` is fixed to `true`, not an ENV key: the transport
+     * runs on the domain's own writer PDO, so on PostgreSQL/MySQL/MariaDB the
+     * handler's writes and the marking of the event commit in ONE worker
+     * transaction (no at-least-once gap between them, one worker per event via
+     * `FOR UPDATE SKIP LOCKED`); a handler bracket (`RunInTransaction`) finds
+     * that transaction open and takes a savepoint. On SQLite the adapter
+     * ignores the option. Needs `jardisadapter/messaging` >= 1.3.0 (composer
+     * `conflict`).
+     *
      * @param Closure(string): mixed $env
      */
     private function databaseOptions(Closure $env): DatabaseTransportOptions
@@ -385,6 +395,7 @@ final class BuildMessagingFromEnv
             pollingIntervalMs: (int) ($env('messaging_db_polling_interval_ms') ?? $defaults->pollingIntervalMs),
             batchSize: (int) ($env('messaging_db_batch_size') ?? $defaults->batchSize),
             maxAttempts: (int) ($env('messaging_db_max_attempts') ?? $defaults->maxAttempts),
+            handlerInTransaction: true,
         );
     }
 
