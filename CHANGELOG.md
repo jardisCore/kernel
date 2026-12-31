@@ -3,6 +3,35 @@
 All notable changes to `jardiscore/kernel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.11.0] — 2026-12-31 — the process environment as the whole configuration
+
+### Fixed
+
+- `BuildDomainKernelFromEnv` without a `.env` in the project root, or with
+  `$envContent === ''`, now takes its configuration from the process
+  environment, as the README promised. Before, nothing was configured
+  (`env()` and `dbConnection()` returned `null`), because dotenv only looks up
+  keys that a file or string names. Every `UPPER_SNAKE_CASE` key with a
+  non-empty value is taken over, with the same casts, raw keys and
+  `secret(...)` decryption as file values.
+- `APP_SECRET_KEY` is left out of `env()` in this mode; HTTP request headers
+  (`HTTP_*` in php-fpm's `getenv()`) add no keys. `.env.local` and
+  `.env.{APP_ENV}` still load without a base `.env`; the environment wins.
+
+### Behaviour change
+
+- A process that runs without a `.env` but has `DB_*`, `REDIS_*`, `MAIL_*` or
+  other known keys in its environment now gets those services. With a `.env` or
+  a non-empty string nothing changes.
+- `NAME_FILE` is not resolved from the bare process environment.
+
+### Changed
+
+- Requires `jardissupport/dotenv` `^1.6.4`: under php-fpm a request header no
+  longer overrides a configuration value whose key starts with `HTTP_`
+  (`Base-Url: x` replaced `HTTP_BASE_URL`). Consequence: values set with
+  `fastcgi_param` or Apache `SetEnv` no longer count as process environment.
+
 ## [2.10.0] — 2026-12-03 — database transport: handler and marking in one transaction
 
 ### Changed
