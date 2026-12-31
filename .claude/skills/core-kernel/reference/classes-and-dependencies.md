@@ -44,7 +44,7 @@ HTTP-Delivery für den DomainKernel (FastRoute-Router, PSR-15-Pipeline, kanonisc
 ```
 jardissupport/contracts     ^2.19
 jardissupport/classversion  ^1.0
-jardissupport/dotenv        ^1.2
+jardissupport/dotenv        ^1.6.4
 jardissupport/factory       ^1.0
 psr/container               ^2.0
 psr/log                     ^3.0

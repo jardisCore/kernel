@@ -25,6 +25,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a non-empty string nothing changes.
 - `NAME_FILE` is not resolved from the bare process environment.
 
+### Changed
+
+- Requires `jardissupport/dotenv` `^1.6.4`: under php-fpm a request header no
+  longer overrides a configuration value whose key starts with `HTTP_`
+  (`Base-Url: x` replaced `HTTP_BASE_URL`). Consequence: values set with
+  `fastcgi_param` or Apache `SetEnv` no longer count as process environment.
+
 ## [2.10.0] — 2026-12-03 — database transport: handler and marking in one transaction
 
 ### Changed

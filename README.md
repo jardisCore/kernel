@@ -479,7 +479,7 @@ DomainKernel.
 | `jardissupport/contracts` | Interface contracts (`DomainKernelInterface`, `EventListenerRegistryInterface`, etc.) |
 | `jardissupport/classversion` | Versioned class resolution via namespace injection |
 | `jardissupport/factory` | PSR-11 Container + class instantiation |
-| `jardissupport/dotenv` (^1.5) | Cascading `.env` loading — used by `BuildDomainKernelFromEnv`; `^1.5` for `addRawKeys()` (credential cast exemption), process-environment precedence (>= 1.4.0) and `loadPrivateFromString()` |
+| `jardissupport/dotenv` (^1.6.4) | Cascading `.env` loading — used by `BuildDomainKernelFromEnv`; `^1.6.4` because request headers no longer override `HTTP_*` values, also for `addRawKeys()` (credential cast exemption), process-environment precedence (>= 1.4.0) and `loadPrivateFromString()` |
 
 **Optional (composer suggest, used by `Bootstrap\BuildDomainKernelFromEnv`):**
 
