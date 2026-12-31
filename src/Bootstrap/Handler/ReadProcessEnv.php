@@ -8,9 +8,9 @@ namespace JardisCore\Kernel\Bootstrap\Handler;
  * Reads one key from the process environment, or `null` when it is unset or
  * empty.
  *
- * The one place the packer touches `getenv()` — injected into
- * {@see ResolveSecretKeyProvider} so the key chain can be exercised without a
- * real process environment.
+ * Injected into {@see ResolveSecretKeyProvider} so the key chain can be
+ * exercised without a real process environment. Listing the names is the job
+ * of {@see ReadProcessEnvNames}.
  */
 final class ReadProcessEnv
 {

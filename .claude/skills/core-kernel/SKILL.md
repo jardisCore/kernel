@@ -13,7 +13,7 @@ The architecture sketch, the `DomainKernel` constructor and sharing, the packer'
 
 ## Triggers
 
-jardiscore/kernel v2 - the immutable DomainKernel (14 nullable/typed accessors + container(), incl. eventListenerRegistry, messaging, auth, http, mail) plus the optional Bootstrap-Packer BuildDomainKernelFromEnv (projectRoot-based: ONE `<projectRoot>/.env` plus its cascade, or an `.env`-formatted string; process environment always wins; secret key from APP_SECRET_KEY or `<projectRoot>/support/secret.key`; auth() from AUTH_TOKEN_KEY). DomainApp/BoundedContext/ServiceRegistry/Response pipeline were removed (Kernel-Entkopplung 2026-07) - the generated {Domain}Context now carries handle()/context()/resource()/payload()/version()/result(). TRIGGER: DomainKernel, DomainKernelInterface, projectRoot, BuildDomainKernelFromEnv, Bootstrap-Packer, eventListenerRegistry, messaging(), auth(), http(), mail(), HttpServiceInterface, MailServiceInterface, AUTH_TOKEN_KEY, .env im Root, envContent string mode, APP_SECRET_KEY, secret.key, InvalidEnvConfigurationException. Formerly (now generated, not in this package): DomainApp, BoundedContext, ServiceRegistry, SharedRegistry, ContextResponse, DomainResponse.
+jardiscore/kernel v2 - the immutable DomainKernel (14 nullable/typed accessors + container(), incl. eventListenerRegistry, messaging, auth, http, mail) plus the optional Bootstrap-Packer BuildDomainKernelFromEnv (projectRoot-based: ONE `<projectRoot>/.env` plus its cascade, or an `.env`-formatted string, or without either the process environment; process environment always wins; secret key from APP_SECRET_KEY or `<projectRoot>/support/secret.key`; auth() from AUTH_TOKEN_KEY). DomainApp/BoundedContext/ServiceRegistry/Response pipeline were removed (Kernel-Entkopplung 2026-07) - the generated {Domain}Context now carries handle()/context()/resource()/payload()/version()/result(). TRIGGER: DomainKernel, DomainKernelInterface, projectRoot, BuildDomainKernelFromEnv, Bootstrap-Packer, eventListenerRegistry, messaging(), auth(), http(), mail(), HttpServiceInterface, MailServiceInterface, AUTH_TOKEN_KEY, .env im Root, envContent string mode, APP_SECRET_KEY, secret.key, InvalidEnvConfigurationException. Formerly (now generated, not in this package): DomainApp, BoundedContext, ServiceRegistry, SharedRegistry, ContextResponse, DomainResponse.
 
 # KERNEL_COMPONENT_SKILL
 > `jardiscore/kernel` v2 | NS: `JardisCore\Kernel` | PHP 8.2+
@@ -118,9 +118,9 @@ sharing one — there is no static registry to fall back to anymore.
 use JardisCore\Kernel\Bootstrap\BuildDomainKernelFromEnv;
 
 $packer = new BuildDomainKernelFromEnv();
-$kernel = $packer(__DIR__);              // project root; reads <projectRoot>/.env (+ cascade)
+$kernel = $packer(__DIR__);              // project root; reads <projectRoot>/.env (+ cascade); no .env there: process environment
 $kernel = $packer(__DIR__, $payload);    // .env-formatted string instead of the file
-$kernel = $packer(__DIR__, '');          // dateless: everything from the process environment
+$kernel = $packer(__DIR__, '');          // everything from the process environment, even if a .env exists
 
 $ecommerce = new Ecommerce($kernel);
 ```

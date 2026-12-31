@@ -10,13 +10,14 @@ use JardisCore\Kernel\Tests\Support\EnvIsolation;
 use JardisAdapter\Http\Config\ClientConfig;
 use JardisAdapter\Http\HttpClient;
 use JardisSupport\Secret\Resolver\AesSecretResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\SimpleCache\CacheInterface;
 use ReflectionProperty;
 
 /**
- * PRD-V2 §4 K.9 (a)-(s) — the Bootstrap-Packer against the ONE `.env` in the
+ * PRD-V2 §4 K.9 (a)-(x) — the Bootstrap-Packer against the ONE `.env` in the
  * project root — the one configuration file —, the string input that replaces
  * it, the process-environment precedence dotenv 1.4.0 introduced, and the
  * two-step secret key chain (`APP_SECRET_KEY` -> `<root>/support/secret.key`)
@@ -209,6 +210,7 @@ final class RootEnvBootstrapTest extends TestCase
     // (j)
     public function testK9j_ProjectRootWithoutEnvFileDegradesGracefully(): void
     {
+        $this->clearProcessEnv('DB_', 'LOG_', 'MAIL_');
         $projectRoot = $this->makeRoot([]);
 
         $kernel = (new BuildDomainKernelFromEnv())($projectRoot);
@@ -360,6 +362,7 @@ final class RootEnvBootstrapTest extends TestCase
     // (s)
     public function testK9s_EmptyStringIsAValidStringModeInput(): void
     {
+        $this->clearProcessEnv('DB_');
         $projectRoot = $this->makeRoot(['.env' => "FILE_ONLY_KEY=from-file\nDB_DRIVER=sqlite\nDB_PATH=:memory:\n"]);
 
         // Control first: in file mode the very same root DOES yield the key —
@@ -372,5 +375,88 @@ final class RootEnvBootstrapTest extends TestCase
 
         self::assertNull($kernel->env('file_only_key'), 'an empty string is string mode, not "fall back to the file"');
         self::assertNull($kernel->dbConnection());
+    }
+
+    /**
+     * @return array<string, array{?string}>
+     */
+    public static function inputWithoutAnyFile(): array
+    {
+        return ['file mode, no .env' => [null], 'empty string' => ['']];
+    }
+
+    // (t)
+    #[DataProvider('inputWithoutAnyFile')]
+    public function testK9t_ProcessEnvironmentIsTheWholeConfigurationWithoutAFile(?string $envContent): void
+    {
+        $this->clearProcessEnv('DB_');
+        $this->setProcessEnv('DB_DRIVER', 'sqlite');
+        $this->setProcessEnv('DB_PATH', ':memory:');
+        $this->setProcessEnv('DB_PASSWORD', '123456');
+        $this->setProcessEnv('KERNEL_TEST_LIMIT', '42');
+        $this->setProcessEnv('kernel_test_lowercase', 'shell-noise');
+
+        $kernel = (new BuildDomainKernelFromEnv())($this->makeRoot([]), $envContent);
+
+        self::assertSame(1, (int) $kernel->dbConnection()?->getWriter()->pdo()->query('SELECT 1')->fetchColumn());
+        self::assertSame(42, $kernel->env('KERNEL_TEST_LIMIT'), 'process values take the same casts as file values');
+        self::assertSame('123456', $kernel->env('DB_PASSWORD'), 'credential raw keys stay strings');
+        self::assertNull($kernel->env('kernel_test_lowercase'));
+    }
+
+    // (u)
+    #[DataProvider('inputWithoutAnyFile')]
+    public function testK9u_MasterKeyDecryptsProcessValuesButNeverShowsInEnv(?string $envContent): void
+    {
+        $this->setProcessEnv('APP_SECRET_KEY', base64_encode($this->key));
+        $this->setProcessEnv('KERNEL_TEST_SECRET', $this->encrypt('resolved'));
+
+        $kernel = (new BuildDomainKernelFromEnv())($this->makeRoot([]), $envContent);
+
+        self::assertSame('resolved', $kernel->env('KERNEL_TEST_SECRET'));
+        self::assertNull($kernel->env('APP_SECRET_KEY'));
+    }
+
+    // (v)
+    #[DataProvider('inputWithoutAnyFile')]
+    public function testK9v_EmptyProcessValueIsUnsetNotFalse(?string $envContent): void
+    {
+        $this->setProcessEnv('KERNEL_TEST_LIMIT', '42');
+        $this->setProcessEnv('HTTP_VERIFY_SSL', '');
+
+        $kernel = (new BuildDomainKernelFromEnv())($this->makeRoot([]), $envContent);
+
+        self::assertSame(42, $kernel->env('KERNEL_TEST_LIMIT'));
+        self::assertNull($kernel->env('HTTP_VERIFY_SSL'), 'false would switch TLS verification off');
+    }
+
+    // (w)
+    public function testK9w_OverlaysStillLoadWithoutABaseFileAndTheProcessEnvironmentWins(): void
+    {
+        $this->setProcessEnv('APP_ENV', 'test');
+        $this->setProcessEnv('LOG_CONTEXT', 'from-environment');
+        $this->setProcessEnv('KERNEL_TEST_LIMIT', '42');
+        $projectRoot = $this->makeRoot([
+            '.env.local' => "LOG_CONTEXT=from-local\nLOCAL_KEY=local\n",
+            '.env.test' => "LOG_CONTEXT=from-overlay\nOVERLAY_KEY=overlay\n",
+        ]);
+
+        $kernel = (new BuildDomainKernelFromEnv())($projectRoot);
+
+        self::assertSame('from-environment', $kernel->env('LOG_CONTEXT'));
+        self::assertSame('local', $kernel->env('LOCAL_KEY'));
+        self::assertSame('overlay', $kernel->env('OVERLAY_KEY'));
+        self::assertSame(42, $kernel->env('KERNEL_TEST_LIMIT'));
+    }
+
+    // (x)
+    public function testK9x_ProcessKeyNotNamedInTheConfigurationStaysInvisible(): void
+    {
+        $this->setProcessEnv('KERNEL_TEST_LIMIT', '42');
+        $projectRoot = $this->makeRoot(['.env' => "LOG_CONTEXT=from-file\n"]);
+        $packer = new BuildDomainKernelFromEnv();
+
+        self::assertNull($packer($projectRoot)->env('KERNEL_TEST_LIMIT'));
+        self::assertNull($packer($projectRoot, "LOG_CONTEXT=from-string\n")->env('KERNEL_TEST_LIMIT'));
     }
 }

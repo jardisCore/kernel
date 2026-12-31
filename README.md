@@ -113,21 +113,38 @@ $ecommerce = new Ecommerce($kernel);
 ```
 
 The cascade is DotEnv's usual one: `.env` -> `.env.local` -> `.env.{APP_ENV}`,
-plus any `load()`/`load?()` include you write yourself. A project root without
-a `.env` is simply "nothing configured yet" — every service degrades to `null`,
-nothing throws, and no directory is created.
+plus any `load()`/`load?()` include you write yourself. In a project
+root without a `.env` the process environment is the whole configuration (see
+"No file at all?" below); where that names nothing either, every service
+degrades to `null`, nothing throws, and no directory is created.
 
 **The process environment always wins.** Since `jardissupport/dotenv` 1.4.0 a
 key already set in the process environment beats the file value (12-factor
 III), so the same image runs with a `.env` on a developer machine and with
 `environment:` entries in production without a code change.
 
-**No file at all?** Hand the packer the configuration as a string:
+With a `.env` (or a non-empty string) only the keys it names are read: a
+process key it does not mention does not show up in `env()`.
+
+**No file at all?** Then the process environment is the whole configuration —
+a container that only gets `environment:` entries needs no `.env` and no
+argument. Or hand the packer the configuration as a string:
 
 ```php
+$kernel = $packer(__DIR__);                           // no .env in the root: everything from the environment
 $kernel = $packer(__DIR__, $secretsManagerPayload);   // .env-formatted string
-$kernel = $packer(__DIR__, '');                       // everything from the environment
+$kernel = $packer(__DIR__, '');                       // everything from the environment, even if a .env exists
 ```
+
+Without a file the packer takes over every `UPPER_SNAKE_CASE` key of the
+process environment with a non-empty value, cast like file values, `secret(...)`
+included. `APP_SECRET_KEY` is used for decryption but never shows up in
+`env()`, and HTTP request headers, which php-fpm mixes into `getenv()`, add no
+keys. A `.env.local` or `.env.{APP_ENV}` without a base `.env` still loads
+(not for `''`). `NAME_FILE` is **not** resolved from the bare process
+environment: `DB_PASSWORD_FILE=/run/secrets/db` as an `environment:` entry stays
+a path under its own name — write that line into a `.env` or the string, or
+pass `DB_PASSWORD` itself.
 
 The string mode is **exclusive against the file**: `<projectRoot>/.env` is not
 read, not even per key — the empty string is a valid input meaning "the
@@ -246,6 +263,15 @@ $kernel = new DomainKernel(
 | `auth()` | `?AuthServicesInterface` — sessions (signed access + opaque refresh token), token issuer/redeemer, password hasher from `jardissupport/auth`; built from `AUTH_TOKEN_KEY` (see below), `null` without the key |
 | `http()` | `?HttpServiceInterface` — `get`/`delete`/`head`/`post`/`put`/`patch` for domain code, JSON bodies; via the packer the same instance as `httpClient()` (see "HTTP and mail for domain code") |
 | `mail()` | `?MailServiceInterface` — `sendMail($to, $subject, $text, $html, $options)` for domain code; via the packer the same instance as `mailer()` |
+
+> **Behaviour change since 2.10.0 — event handlers on `MESSAGING_TRANSPORT=database`.**
+> The handler runs inside the worker transaction (PostgreSQL, MySQL/MariaDB). A handler
+> that calls `beginTransaction()` itself fails on every attempt ("There is already an
+> active transaction"). Doors and handlers that use `RunInTransaction`
+> (`jardissupport/repository`) take a savepoint and are not affected. Instead of an own
+> transaction: let the writes join the worker transaction, or bracket them with
+> `RunInTransaction`. SQLite and the broker transports are unchanged. See
+> [CHANGELOG 2.10.0](CHANGELOG.md).
 
 `DomainKernel` builds nothing and reads no ENV itself — it is a pure,
 immutable consumer. All ENV/service-assembly is `Bootstrap\BuildDomainKernelFromEnv`'s
@@ -453,7 +479,7 @@ DomainKernel.
 | `jardissupport/contracts` | Interface contracts (`DomainKernelInterface`, `EventListenerRegistryInterface`, etc.) |
 | `jardissupport/classversion` | Versioned class resolution via namespace injection |
 | `jardissupport/factory` | PSR-11 Container + class instantiation |
-| `jardissupport/dotenv` (^1.5) | Cascading `.env` loading — used by `BuildDomainKernelFromEnv`; `^1.5` for `addRawKeys()` (credential cast exemption), process-environment precedence (>= 1.4.0) and `loadPrivateFromString()` |
+| `jardissupport/dotenv` (^1.6.4) | Cascading `.env` loading — used by `BuildDomainKernelFromEnv`; `^1.6.4` because request headers no longer override `HTTP_*` values, also for `addRawKeys()` (credential cast exemption), process-environment precedence (>= 1.4.0) and `loadPrivateFromString()` |
 
 **Optional (composer suggest, used by `Bootstrap\BuildDomainKernelFromEnv`):**
 

@@ -88,6 +88,23 @@ trait EnvIsolation
         $_SERVER[$key] = $value;
     }
 
+    /**
+     * Removes every ambient key with one of the given prefixes until
+     * {@see restoreProcessEnv()} — for tests on a root without a `.env`, where
+     * the process environment IS the configuration.
+     */
+    private function clearProcessEnv(string ...$prefixes): void
+    {
+        foreach (array_keys(getenv()) as $key) {
+            foreach ($prefixes as $prefix) {
+                if (str_starts_with((string) $key, $prefix)) {
+                    $this->rememberProcessEnv((string) $key);
+                    $this->unsetProcessEnv((string) $key);
+                }
+            }
+        }
+    }
+
     private function unsetProcessEnv(string $key): void
     {
         putenv($key);
