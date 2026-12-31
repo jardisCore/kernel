@@ -3,7 +3,7 @@
 All notable changes to `jardiscore/kernel` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [2.11.0] — unreleased — the process environment as the whole configuration
+## [2.11.0] — 2026-12-31 — the process environment as the whole configuration
 
 ### Fixed
 
