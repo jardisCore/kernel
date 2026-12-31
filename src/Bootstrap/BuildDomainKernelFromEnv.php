@@ -40,20 +40,23 @@ use JardisSupport\Contract\Mailer\MailServiceInterface;
  * Takes the **project root** (the git-clone target). Every configuration value
  * of a Jardis project lives exactly once, in ONE plaintext `.env` in that root
  * — there is no `config/` layer, and this packer never creates a directory.
- * A project root without a `.env` is simply "nothing configured": every
- * service degrades to `null`, no error.
+ * In a project root without a `.env` the process environment is the whole
+ * configuration; a service it does not configure degrades to `null`, no error.
  *
- * Two mutually exclusive input modes, decided inside {@see LoadEnvForKernel}:
+ * The input modes, decided inside {@see LoadEnvForKernel}:
  *  - `$envContent === null` — read `<projectRoot>/.env` plus DotEnv's cascade
  *    (`.env` -> `.env.local` -> `.env.{APP_ENV}` and any `load()`/`load?()`
  *    include). Template: `docs/.env.example`.
- *  - a string (INCLUDING `''`) — that string IS the configuration; the file is
- *    not read at all. The dateless container case, where every value arrives
- *    through the process environment.
+ *  - a non-empty string — that string IS the configuration; the file is not
+ *    read at all.
+ *  - `''`, or `null` without a `.env` in the root — the dateless container
+ *    case: every `UPPER_SNAKE_CASE` key of the process environment, except the
+ *    master key `APP_SECRET_KEY`.
  *
- * In BOTH modes the process environment wins over the parsed value
- * (jardissupport/dotenv >= 1.4.0) — one 12-factor rule, no kernel-side
- * fallback of its own ({@see DomainKernel::env()} stays file-/string-pure).
+ * The process environment always wins over the parsed value
+ * (jardissupport/dotenv >= 1.4.0). All of this is settled while loading:
+ * {@see DomainKernel::env()} only reads the resulting array and has no
+ * process-environment fallback of its own.
  *
  * The resulting kernel's `projectRoot()` returns the project root passed in —
  * the packer builds one kernel per project root; multiple domains sharing one

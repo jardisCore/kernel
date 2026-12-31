@@ -113,21 +113,38 @@ $ecommerce = new Ecommerce($kernel);
 ```
 
 The cascade is DotEnv's usual one: `.env` -> `.env.local` -> `.env.{APP_ENV}`,
-plus any `load()`/`load?()` include you write yourself. A project root without
-a `.env` is simply "nothing configured yet" — every service degrades to `null`,
-nothing throws, and no directory is created.
+plus any `load()`/`load?()` include you write yourself. In a project
+root without a `.env` the process environment is the whole configuration (see
+"No file at all?" below); where that names nothing either, every service
+degrades to `null`, nothing throws, and no directory is created.
 
 **The process environment always wins.** Since `jardissupport/dotenv` 1.4.0 a
 key already set in the process environment beats the file value (12-factor
 III), so the same image runs with a `.env` on a developer machine and with
 `environment:` entries in production without a code change.
 
-**No file at all?** Hand the packer the configuration as a string:
+With a `.env` (or a non-empty string) only the keys it names are read: a
+process key it does not mention does not show up in `env()`.
+
+**No file at all?** Then the process environment is the whole configuration —
+a container that only gets `environment:` entries needs no `.env` and no
+argument. Or hand the packer the configuration as a string:
 
 ```php
+$kernel = $packer(__DIR__);                           // no .env in the root: everything from the environment
 $kernel = $packer(__DIR__, $secretsManagerPayload);   // .env-formatted string
-$kernel = $packer(__DIR__, '');                       // everything from the environment
+$kernel = $packer(__DIR__, '');                       // everything from the environment, even if a .env exists
 ```
+
+Without a file the packer takes over every `UPPER_SNAKE_CASE` key of the
+process environment with a non-empty value, cast like file values, `secret(...)`
+included. `APP_SECRET_KEY` is used for decryption but never shows up in
+`env()`, and HTTP request headers, which php-fpm mixes into `getenv()`, add no
+keys. A `.env.local` or `.env.{APP_ENV}` without a base `.env` still loads
+(not for `''`). `NAME_FILE` is **not** resolved from the bare process
+environment: `DB_PASSWORD_FILE=/run/secrets/db` as an `environment:` entry stays
+a path under its own name — write that line into a `.env` or the string, or
+pass `DB_PASSWORD` itself.
 
 The string mode is **exclusive against the file**: `<projectRoot>/.env` is not
 read, not even per key — the empty string is a valid input meaning "the

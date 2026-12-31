@@ -10,10 +10,9 @@ namespace JardisCore\Kernel\Bootstrap\Handler;
  * as "not configured" rather than as the empty string.
  *
  * One place instead of every Handler doing its own `''` check (R1.3 rule 1).
- * There is no process-environment fallback here (R3, G16) — the packer is
- * file-/string-pure, and precedence over the process environment is already
- * settled inside jardissupport/dotenv (>= 1.4.0), which resolves the ambient
- * value into the array this unit reads.
+ * There is no process-environment fallback here (R3, G16) — whatever the
+ * process environment contributes, {@see LoadEnvForKernel} has already
+ * resolved into the array this unit reads.
  *
  * Deliberately NOT delegating to {@see IsEnvValueUnset}: that unit also reads
  * the cast `bool(false)` as "absent", which is correct for string-shaped keys
